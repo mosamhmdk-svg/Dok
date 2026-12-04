@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>اختبار سريع للموقع</title>
+  <style>
+    body { font-family: system-ui, sans-serif; text-align: center; padding: 40px; }
+    button { padding: 12px 24px; font-size: 16px; cursor: pointer; }
+    #result { margin-top: 20px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h2>مقلب الموقع للأصدقاء</h2>
+  <p>اضغط الزر واسمح للمتصفح بالوصول إلى موقعك لعرض النتيجة.</p>
+  <button onclick="getLocation()">اكشف موقعي</button>
+  <div id="result"></div>
+
+  <script>
+    function getLocation() {
+      const result = document.getElementById("result");
+      if (!navigator.geolocation) {
+        result.textContent = "المتصفح لا يدعم تحديد الموقع.";
+        return;
+      }
+      result.textContent = "جاري طلب الإذن...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          const mapUrl = `https://www.google.com/maps?q=${latitude},${longitude}`;
+          result.innerHTML = `إحداثياتك: ${latitude.toFixed(5)}, ${longitude.toFixed(5)}<br><a href="${mapUrl}" target="_blank" rel="noopener noreferrer">افتح على الخريطة</a>`;
+        },
+        (err) => {
+          result.textContent = "تم رفض الإذن أو تعذر تحديد الموقع: " + err.message;
+        }
+      );
+    }
+  </script>
+</body>
+</html>
