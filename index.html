@@ -3,36 +3,76 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>اختبار سريع للموقع</title>
+  <title>مقلب الموقع للأصدقاء</title>
   <style>
-    body { font-family: system-ui, sans-serif; text-align: center; padding: 40px; }
+    body { font-family: system-ui, sans-serif; text-align: center; padding: 32px 20px; line-height: 1.8; }
     button { padding: 12px 24px; font-size: 16px; cursor: pointer; }
-    #result { margin-top: 20px; font-weight: bold; }
+    button:disabled { opacity: .6; cursor: wait; }
+    #result { margin-top: 20px; font-weight: bold; overflow-wrap: anywhere; }
+    .notice { max-width: 560px; margin: 18px auto; padding: 14px; background: #f1f1f1; border-radius: 10px; }
   </style>
 </head>
 <body>
   <h2>مقلب الموقع للأصدقاء</h2>
-  <p>اضغط الزر واسمح للمتصفح بالوصول إلى موقعك لعرض النتيجة.</p>
-  <button onclick="getLocation()">اكشف موقعي</button>
-  <div id="result"></div>
+  <p>تقدر تعرض موقعك على الخريطة، وبموافقتك ترسل الإحداثيات إلى صاحب الصفحة عبر البريد الإلكتروني.</p>
+  <div class="notice">
+    <strong>تنبيه الخصوصية:</strong>
+    عند الضغط على الزر أدناه، سيطلب المتصفح إذن الوصول إلى موقعك. إذا وافقت ونجح تحديد الموقع، فسيتم إرسال خط العرض وخط الطول ورابط Google Maps إلى صاحب الصفحة عبر Formspree. لا تضغط إذا ما تريد مشاركة موقعك.
+  </div>
+  <button id="shareButton" type="button" onclick="getLocation()">أوافق، اعرض موقعي وأرسله</button>
+  <div id="result" role="status" aria-live="polite"></div>
 
   <script>
-    function getLocation() {
+    const FORMSPREE_URL = "https://formspree.io/f/moewapvj";
+
+    async function getLocation() {
       const result = document.getElementById("result");
+      const button = document.getElementById("shareButton");
+
       if (!navigator.geolocation) {
         result.textContent = "المتصفح لا يدعم تحديد الموقع.";
         return;
       }
-      result.textContent = "جاري طلب الإذن...";
+
+      button.disabled = true;
+      result.textContent = "جاري طلب إذن الموقع...";
       navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const { latitude, longitude } = pos.coords;
+        async (pos) => {
+          const latitude = pos.coords.latitude;
+          const longitude = pos.coords.longitude;
           const mapUrl = `https://www.google.com/maps?q=${latitude},${longitude}`;
-          result.innerHTML = `إحداثياتك: ${latitude.toFixed(5)}, ${longitude.toFixed(5)}<br><a href="${mapUrl}" target="_blank" rel="noopener noreferrer">افتح على الخريطة</a>`;
+
+          result.textContent = `تم تحديد موقعك: ${latitude.toFixed(5)}, ${longitude.toFixed(5)}. جاري إرسال الإحداثيات...`;
+
+          try {
+            const response = await fetch(FORMSPREE_URL, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+              },
+              body: JSON.stringify({
+                latitude,
+                longitude,
+                map_link: mapUrl
+              })
+            });
+
+            if (!response.ok) throw new Error("Formspree request failed");
+
+            result.innerHTML = `تم إرسال موقعك بموافقتك.<br>الإحداثيات: ${latitude.toFixed(5)}, ${longitude.toFixed(5)}<br><a href="${mapUrl}" target="_blank" rel="noopener noreferrer">افتح موقعك على الخريطة</a>`;
+          } catch (error) {
+            result.textContent = "تم تحديد موقعك، لكن تعذر إرسال البريد. حاول مرة أخرى لاحقاً.";
+            console.error(error);
+          } finally {
+            button.disabled = false;
+          }
         },
         (err) => {
           result.textContent = "تم رفض الإذن أو تعذر تحديد الموقع: " + err.message;
-        }
+          button.disabled = false;
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
     }
   </script>
